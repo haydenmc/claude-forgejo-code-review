@@ -1,0 +1,38 @@
+{
+  "event_type": "pull_request_comment",
+  "payload": {
+    "action": "created",
+    "number": null,
+    "is_pull": true,
+    "review": null,
+    "sender": {
+      "login": "alice"
+    },
+    "repository": {
+      "full_name": "alice/demo"
+    },
+    "comment": {
+      "id": 12,
+      "body": "@review-bot please look again",
+      "user": {
+        "login": "alice"
+      }
+    },
+    "issue": {
+      "number": 1
+    },
+    "pull_request": {
+      "number": 1,
+      "state": "open",
+      "draft": false,
+      "title": "Change a",
+      "head": {
+        "sha": "a7e0cedcad5fd3c98f5ac7698e77570bd67935d9",
+        "ref": "feature"
+      },
+      "base": {
+        "ref": "main"
+      }
+    }
+  }
+}

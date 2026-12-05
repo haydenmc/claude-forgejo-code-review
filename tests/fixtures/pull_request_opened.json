@@ -1,0 +1,30 @@
+{
+  "event_type": "pull_request",
+  "payload": {
+    "action": "opened",
+    "number": 1,
+    "is_pull": null,
+    "review": null,
+    "sender": {
+      "login": "alice"
+    },
+    "repository": {
+      "full_name": "alice/demo"
+    },
+    "comment": null,
+    "issue": null,
+    "pull_request": {
+      "number": 1,
+      "state": "open",
+      "draft": false,
+      "title": "Change a",
+      "head": {
+        "sha": "a7e0cedcad5fd3c98f5ac7698e77570bd67935d9",
+        "ref": "feature"
+      },
+      "base": {
+        "ref": "main"
+      }
+    }
+  }
+}

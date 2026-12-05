@@ -1,0 +1,18 @@
+# Optional file-based configuration. Point REVIEWER_CONFIG_FILE at a copy of this file.
+# Keys are the REVIEWER_* environment variable names without the prefix, in lower case.
+# Environment variables override values given here. See .env.example for descriptions.
+
+forgejo_url = "https://git.example.com"
+repos = ["owner/repo-one", "owner/*"]
+
+# Secrets can live here too, but the environment is usually the better place:
+# forgejo_token = "..."
+# webhook_secret = "..."
+
+# model = "claude-sonnet-5-5"
+# review_drafts = false
+# max_turns = 40
+# max_budget_usd = 2.0
+# max_diff_bytes = 200000
+# max_jobs_per_pr_per_day = 30
+# debounce_seconds = 20

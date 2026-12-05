@@ -1,0 +1,30 @@
+{
+  "event_type": "pull_request_sync",
+  "payload": {
+    "action": "synchronized",
+    "number": 1,
+    "is_pull": null,
+    "review": null,
+    "sender": {
+      "login": "alice"
+    },
+    "repository": {
+      "full_name": "alice/demo"
+    },
+    "comment": null,
+    "issue": null,
+    "pull_request": {
+      "number": 1,
+      "state": "open",
+      "draft": false,
+      "title": "Change a",
+      "head": {
+        "sha": "3553039651862e4891316a997959b6ddc141f857",
+        "ref": "feature"
+      },
+      "base": {
+        "ref": "main"
+      }
+    }
+  }
+}

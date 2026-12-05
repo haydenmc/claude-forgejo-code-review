@@ -1,0 +1,25 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+config.toml
+
+# Runtime data
+/data/
+*.db
+*.db-journal
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Editor and agent settings
+.claude/
+.idea/
+.vscode/
