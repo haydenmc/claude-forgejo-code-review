@@ -62,7 +62,14 @@ State lives in the `/data` volume: a SQLite database (what has been reviewed, th
 
 ### 3. Add the webhook
 
-Add a webhook of type **Forgejo** on each repository, on an organisation, or once for the whole server (*Site administration → Integrations → Webhooks*). Repositories that are not in `REVIEWER_REPOS` are ignored, so a broad webhook is safe.
+Add a webhook of type **Forgejo** in one of these places. Repositories that are not in `REVIEWER_REPOS` are ignored, so a broad webhook is safe.
+
+- On each repository (*repository → Settings → Webhooks*).
+- On the account that owns the repositories (*Settings → Webhooks*, signed in as the owner), which covers every repository that account owns.
+- On an organisation, for repositories it owns.
+- Once for the whole server (*Site administration → Integrations → Webhooks*).
+
+Do not add it under the bot account's own settings: an account-level webhook only fires for repositories that account owns, so Forgejo would never deliver anything.
 
 - **Target URL:** `http://<reviewer-host>:8080/webhook`
 - **HTTP method / content type:** `POST`, `application/json`
