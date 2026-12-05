@@ -89,7 +89,9 @@ curl -X POST "$FORGEJO_URL/api/v1/repos/OWNER/REPO/hooks" \
                   "secret": "YOUR_WEBHOOK_SECRET"}}'
 ```
 
-If Forgejo refuses to deliver to a private address, add the reviewer's host to `[webhook] ALLOWED_HOST_LIST` in Forgejo's `app.ini`.
+By default Forgejo only delivers webhooks to public addresses. If the reviewer is on a private address or a Docker network, allow its host in Forgejo: `[webhook] ALLOWED_HOST_LIST = external,reviewer` in `app.ini`, or `FORGEJO__webhook__ALLOWED_HOST_LIST=external,reviewer` in Forgejo's container environment.
+
+When Forgejo and the reviewer share a compose project or Docker network, use the service names for both directions (`REVIEWER_FORGEJO_URL=http://forgejo:3000`, webhook target `http://reviewer:8080/webhook`) and drop the published port. The comments in [`compose.yaml`](compose.yaml) list the changes.
 
 The service does not need to be reachable from the internet, only from Forgejo. It has no authentication of its own beyond the webhook signature, so do not expose it publicly without a reason.
 

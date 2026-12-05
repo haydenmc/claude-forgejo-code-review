@@ -1,15 +1,39 @@
+# Example deployment. Copy .env.example to .env next to this file and fill it in.
+#
+# Every variable in .env is passed to the container (env_file), so any REVIEWER_* setting,
+# such as REVIEWER_MODEL, takes effect without editing this file. Recreate the container
+# after changing .env: `docker compose up -d reviewer`.
+#
+# If Forgejo runs in the same compose project or on a shared Docker network:
+#   - set REVIEWER_FORGEJO_URL to Forgejo's internal address, e.g. http://forgejo:3000
+#   - use http://reviewer:8080/webhook as the webhook target URL
+#   - remove the `ports` section; nothing outside the network needs to reach the reviewer
+#   - let Forgejo deliver webhooks to it, which it refuses for private addresses by default:
+#     add FORGEJO__webhook__ALLOWED_HOST_LIST=external,reviewer to Forgejo's environment
+#     (or [webhook] ALLOWED_HOST_LIST in app.ini)
+#
+# The webhook itself goes on the repository, on the account or organisation that owns it,
+# or site-wide. Not on the bot account: that only covers repositories the bot owns.
+
 services:
   reviewer:
-    image: ghcr.io/haydenmc/claude-forgejo-code-review:latest
+    image: ghcr.io/haydenmc/claude-forgejo-code-review:latest # or pin a version, e.g. :0.1.0
     # To build from a checkout instead of pulling the published image:
     # build:
     #   context: .
     #   dockerfile: Containerfile
     restart: unless-stopped
+    init: true # the agent runs as a subprocess per job
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file: .env
     ports:
       - "8080:8080"
     volumes:
+      # SQLite state and cached clones. With a bind mount instead of a named volume, the
+      # host directory must be writable by UID 1000 (the image's user).
       - reviewer-data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
