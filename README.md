@@ -165,6 +165,7 @@ uv run forgejo-reviewer   # with REVIEWER_* variables set; REVIEWER_DATA_DIR=./d
 ### Releasing
 
 Pushing a tag of the form `vX.Y.Z` runs the tests, then builds the image and publishes it to `ghcr.io/<owner>/<repo>` tagged `X.Y.Z`, `X.Y` and `latest`.
+A release candidate tag such as `v0.2.0-rc.1` publishes only `0.2.0-rc.1` and leaves `latest` alone.
 
 ```sh
 git tag v0.1.0 && git push origin v0.1.0
