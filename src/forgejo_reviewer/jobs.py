@@ -232,15 +232,26 @@ class Reviewer:
             log.info("%s#%s: draft, not reviewing", repo, number)
             return
         last = self._store.last_reviewed_sha(repo, number)
-        if last == pr.head_sha:
-            return
         was_oversize = self._store.was_oversize(repo, number)
+        # A head that was only skipped for size is looked at again, in case the limit was
+        # raised since.
+        if last == pr.head_sha and not was_oversize:
+            log.info("%s#%s: %s already reviewed, nothing to do", repo, number, _short(last))
+            return
 
         diff = await self._forgejo.pull_request_diff(repo, number)
         if not diff.strip():
             self._store.set_last_reviewed_sha(repo, number, pr.head_sha)
             return
-        if len(diff.encode()) > self._settings.max_diff_bytes:
+        diff_bytes = len(diff.encode())
+        if diff_bytes > self._settings.max_diff_bytes:
+            log.info(
+                "%s#%s: diff is %d bytes, over the %d byte limit; not reviewing",
+                repo,
+                number,
+                diff_bytes,
+                self._settings.max_diff_bytes,
+            )
             if not was_oversize:
                 await self._forgejo.create_issue_comment(
                     repo,
@@ -256,6 +267,14 @@ class Reviewer:
             return
 
         diff_map = DiffMap(diff)
+        log.info(
+            "%s#%s: starting %s of %s (%d byte diff)",
+            repo,
+            number,
+            "review" if last is None or was_oversize else "follow-up",
+            _short(pr.head_sha),
+            diff_bytes,
+        )
         if last is None or was_oversize:
             await self._initial_review(pr, diff, diff_map)
         else:
@@ -403,6 +422,12 @@ class Reviewer:
             return
         if self._over_daily_cap(repo, number):
             return
+        log.info(
+            "%s#%s: answering %d conversation(s)",
+            repo,
+            number,
+            len(waiting_threads) + len(waiting_mentions),
+        )
 
         sections: list[str] = []
         targets: dict[int, Thread | TopLevelComment] = {}

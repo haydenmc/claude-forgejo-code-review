@@ -343,3 +343,29 @@ async def test_inline_reply_delivered_as_comment_event_is_not_treated_as_top_lev
     assert harness.forgejo.issue_comments == []
     assert harness.forgejo.comments[-1].review_id == first.review_id
     assert harness.runner.calls[-1][1].count("### Thread ") == 1
+
+
+async def test_oversize_pull_request_is_reviewed_after_the_limit_is_raised(tmp_path, caplog):
+    harness = make_harness(tmp_path, max_diff_bytes=50)
+    with caplog.at_level("INFO"):
+        await harness.reviewer.sync(REPO, 1)
+        await harness.reviewer.sync(REPO, 1)  # same head, still too large
+    assert harness.runner.calls == []
+    assert len(harness.forgejo.issue_comments) == 1  # told once, not on every event
+    assert caplog.text.count("over the 50 byte limit; not reviewing") == 2
+
+    harness.settings.max_diff_bytes = 10_000
+    harness.runner.queue(REVIEW)
+    with caplog.at_level("INFO"):
+        await harness.reviewer.sync(REPO, 1)  # same head, no new push
+    assert [name for name, _ in harness.runner.calls] == ["ReviewOutput"]
+    assert "starting review of aaaaaaaaaa" in caplog.text
+    assert not harness.store.was_oversize(REPO, 1)
+
+
+async def test_repeat_event_for_a_reviewed_head_says_so(harness: Harness, caplog):
+    harness.runner.queue(REVIEW)
+    await harness.reviewer.sync(REPO, 1)
+    with caplog.at_level("INFO"):
+        await harness.reviewer.sync(REPO, 1)
+    assert "already reviewed, nothing to do" in caplog.text
