@@ -75,3 +75,14 @@ def test_repo_allow_list(tmp_path):
     assert not settings.repo_allowed("carol/app")
     empty = Settings(forgejo_url="x", forgejo_token="t", webhook_secret="s")
     assert not empty.repo_allowed("alice/app")
+
+
+def test_review_trigger_defaults_to_always_and_is_validated(monkeypatch):
+    for name, value in REQUIRED.items():
+        monkeypatch.setenv(name, value)
+    assert Settings().review_trigger == "always"
+    monkeypatch.setenv("REVIEWER_REVIEW_TRIGGER", "requested")
+    assert Settings().review_trigger == "requested"
+    monkeypatch.setenv("REVIEWER_REVIEW_TRIGGER", "sometimes")
+    with pytest.raises(ValidationError):
+        Settings()

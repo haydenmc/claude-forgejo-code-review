@@ -25,6 +25,7 @@ class PullRequest:
     head_ref: str
     base_ref: str
     merge_base: str
+    requested_reviewers: tuple[str, ...] = ()
 
     @classmethod
     def from_api(cls, repo: str, data: dict[str, Any]) -> PullRequest:
@@ -41,6 +42,9 @@ class PullRequest:
             head_ref=(data.get("head") or {}).get("ref") or "",
             base_ref=(data.get("base") or {}).get("ref") or "",
             merge_base=data.get("merge_base") or "",
+            requested_reviewers=tuple(
+                user.get("login") or "" for user in data.get("requested_reviewers") or []
+            ),
         )
 
 

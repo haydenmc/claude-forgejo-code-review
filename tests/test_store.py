@@ -68,3 +68,17 @@ def test_job_log_counts_per_pull_request():
     assert store.jobs_last_day("a/b", 1) == 1
     row = store._db.execute("SELECT status, cost_usd, turns FROM jobs WHERE id = ?", (job,))
     assert tuple(row.fetchone()) == ("ok", 0.1, 2)
+
+
+def test_review_requests_are_remembered_until_cleared(tmp_path):
+    path = tmp_path / "reviewer.db"
+    store = Store(path)
+    assert not store.is_requested("a/b", 1)
+    store.set_requested("a/b", 1)
+    store.set_requested("a/b", 1)
+    store.close()
+
+    store = Store(path)
+    assert store.is_requested("a/b", 1) and not store.is_requested("a/b", 2)
+    store.clear_requested("a/b", 1)
+    assert not store.is_requested("a/b", 1)

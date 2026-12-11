@@ -5,7 +5,14 @@ import hmac
 
 import pytest
 
-from forgejo_reviewer.events import REPLY, SYNC, mentions, parse_event, verify_signature
+from forgejo_reviewer.events import (
+    REPLY,
+    SYNC,
+    UNREQUEST,
+    mentions,
+    parse_event,
+    verify_signature,
+)
 
 from .conftest import BOT, fixture
 
@@ -82,3 +89,32 @@ def test_signature():
 )
 def test_mentions(body, expected):
     assert mentions(body, BOT) is expected
+
+
+def test_review_request_for_the_bot_asks_for_a_review():
+    event = parse("review_requested")
+    assert (event.kind, event.repo, event.number) == (SYNC, "alice/demo", 1)
+
+
+def test_review_request_under_the_generic_pull_request_type_is_understood():
+    data = fixture("review_requested")
+    assert parse_event("pull_request", data["payload"], BOT).kind == SYNC
+
+
+def test_removed_review_request_for_the_bot_is_reported():
+    data = fixture("review_requested")
+    data["payload"]["action"] = "review_request_removed"
+    assert parse_event(data["event_type"], data["payload"], BOT).kind == UNREQUEST
+
+
+def test_review_requests_for_someone_else_are_ignored():
+    data = fixture("review_requested")
+    data["payload"]["requested_reviewer"] = {"login": "carol"}
+    assert parse_event(data["event_type"], data["payload"], BOT) is None
+
+
+def test_request_removed_by_the_bots_own_review_is_ignored():
+    data = fixture("review_requested")
+    data["payload"]["action"] = "review_request_removed"
+    data["payload"]["sender"] = {"login": BOT}
+    assert parse_event(data["event_type"], data["payload"], BOT) is None

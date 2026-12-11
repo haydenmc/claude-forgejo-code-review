@@ -2,7 +2,7 @@
 
 A small self-hosted service that has Claude review pull requests on a [Forgejo](https://forgejo.org) server.
 
-- Reviews each new pull request in the repositories you choose and posts its findings as inline comments on the relevant lines.
+- Reviews each new pull request in the repositories you choose (or, if you prefer, only those it is requested to review) and posts its findings as inline comments on the relevant lines.
 - Answers replies in those comment threads, and any comment that mentions the bot.
 - When new commits are pushed, re-checks its earlier comments, marks the ones that were addressed, and comments on new problems only.
 
@@ -20,6 +20,7 @@ Forgejo ──webhook──> forgejo-reviewer ──> per-PR job queue ──> j
 | Trigger | What the bot does |
 |---|---|
 | Pull request opened, reopened, or taken out of draft | First review: a summary plus inline comments |
+| Bot account requested as a reviewer | The same first review; required before anything else happens when `REVIEWER_REVIEW_TRIGGER=requested` |
 | New commits pushed | Follow-up: replies "Addressed in `<commit>`" in threads that were fixed, then posts a new review containing only new findings |
 | Reply in a thread the bot is part of, or an `@bot` mention | Answers in the same thread (or with a pull request comment for a top-level mention) |
 
@@ -74,7 +75,7 @@ Do not add it under the bot account's own settings: an account-level webhook onl
 - **Target URL:** `http://<reviewer-host>:8080/webhook`
 - **HTTP method / content type:** `POST`, `application/json`
 - **Secret:** the value of `REVIEWER_WEBHOOK_SECRET`
-- **Trigger on:** custom events → the pull request events: *Pull request* (opened, reopened, edited), *Synchronized*, *Comments*, and *Reviews* (approved, rejected, comments). Sending all events also works; the rest are ignored.
+- **Trigger on:** custom events → the pull request events: *Pull request* (opened, reopened, edited), *Synchronized*, *Comments*, *Reviews* (approved, rejected, comments) and *Review requested*. Sending all events also works; the rest are ignored.
 
 Or with the API:
 
@@ -84,7 +85,7 @@ curl -X POST "$FORGEJO_URL/api/v1/repos/OWNER/REPO/hooks" \
   -d '{"type": "forgejo", "active": true,
        "events": ["pull_request", "pull_request_sync", "pull_request_comment",
                   "pull_request_review_comment", "pull_request_review_approved",
-                  "pull_request_review_rejected"],
+                  "pull_request_review_rejected", "pull_request_review_request"],
        "config": {"url": "http://reviewer:8080/webhook", "content_type": "json",
                   "secret": "YOUR_WEBHOOK_SECRET"}}'
 ```
@@ -140,6 +141,7 @@ What remains: a pull request can still try to talk the reviewer into a wrong or 
 
 ## Behaviour details
 
+- **Review only on request:** with `REVIEWER_REVIEW_TRIGGER=requested` the bot does nothing on a pull request, replies and mentions included, until its account is requested as a reviewer. After that the pull request stays opted in: pushes get follow-up reviews even though Forgejo clears the request once the bot has posted its review. Removing the bot as a reviewer opts the pull request out again. Requests made to a team the bot belongs to are not recognised; request the bot account itself. Pull requests reviewed before switching to this mode are left alone until the bot is requested on them.
 - **Drafts** (pull requests Forgejo marks as work in progress) are skipped until marked ready, unless `REVIEWER_REVIEW_DRAFTS=true`.
 - **Findings on lines outside the diff** cannot be shown inline, so they are listed in the review summary.
 - **Force-pushes and rebases** are handled: if the previously reviewed commit is gone, the follow-up works from the full diff.

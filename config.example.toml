@@ -10,6 +10,7 @@ repos = ["owner/repo-one", "owner/*"]
 # webhook_secret = "..."
 
 # model = "claude-sonnet-5-5"
+# review_trigger = "always"   # or "requested"
 # review_drafts = false
 # max_turns = 40
 # max_budget_usd = 2.0

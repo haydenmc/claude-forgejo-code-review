@@ -11,7 +11,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from .events import REPLY, SYNC, Event, TopLevelComment
+from .events import REPLY, SYNC, UNREQUEST, Event, TopLevelComment
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +55,8 @@ class PRQueue:
                 pending = self._pending.pop(key, None)
                 if pending is None:
                     return
-                for kind in (SYNC, REPLY):
+                # A removed request is applied first, so a review in the same batch sees it.
+                for kind in (UNREQUEST, SYNC, REPLY):
                     if kind not in pending.kinds:
                         continue
                     comments = pending.comments if kind == REPLY else []

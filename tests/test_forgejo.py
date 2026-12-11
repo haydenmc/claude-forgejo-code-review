@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from forgejo_reviewer.forgejo import Forgejo, ForgejoError, ReviewComment
+from forgejo_reviewer.forgejo import Forgejo, ForgejoError, PullRequest, ReviewComment
 from forgejo_reviewer.threads import (
     LegacyThreadActions,
     NativeThreadActions,
@@ -161,3 +161,15 @@ async def test_native_reply_and_resolve_use_the_forgejo_18_endpoints(forgejo, se
     )
     assert await actions.resolve("a/b", thread) is True
     assert server.requests[-1] == ("POST", "/repos/a/b/pulls/comments/12/resolve", None)
+
+
+def test_pull_request_lists_requested_reviewers():
+    pr = PullRequest.from_api(
+        "a/b",
+        {"number": 3, "requested_reviewers": [{"login": "review-bot"}, {"login": "carol"}]},
+    )
+    assert pr.requested_reviewers == ("review-bot", "carol")
+    assert (
+        PullRequest.from_api("a/b", {"number": 3, "requested_reviewers": None}).requested_reviewers
+        == ()
+    )

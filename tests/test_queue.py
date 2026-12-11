@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from forgejo_reviewer.events import REPLY, SYNC, Event, TopLevelComment
+from forgejo_reviewer.events import REPLY, SYNC, UNREQUEST, Event, TopLevelComment
 from forgejo_reviewer.queue import PRQueue
 
 
@@ -76,3 +76,13 @@ async def test_a_failing_job_does_not_stop_the_queue():
     queue.submit(Event(SYNC, "a/b", 1))
     await queue.drain()
     assert [c[2] for c in recorder.calls] == [SYNC, REPLY, SYNC]
+
+
+async def test_a_removed_request_is_applied_before_the_review():
+    recorder = Recorder()
+    queue = PRQueue(recorder, debounce_seconds=0.01, max_concurrent=1)
+    queue.submit(Event(SYNC, "a/b", 1))
+    queue.submit(Event(REPLY, "a/b", 1))
+    queue.submit(Event(UNREQUEST, "a/b", 1))
+    await queue.drain()
+    assert [c[2] for c in recorder.calls] == [UNREQUEST, SYNC, REPLY]

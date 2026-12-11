@@ -20,7 +20,7 @@ from .agent import (
 )
 from .config import Settings
 from .diffmap import DiffMap
-from .events import REPLY, SYNC, TopLevelComment, mentions
+from .events import REPLY, SYNC, UNREQUEST, TopLevelComment, mentions
 from .forgejo import Forgejo, PullRequest, position_fields
 from .store import ADDRESSED, GONE, OBSOLETE, OPEN, RESOLVED, BotComment, Store
 from .threads import Thread, ThreadActions, group_threads
@@ -108,12 +108,27 @@ class Reviewer:
         self, repo: str, number: int, kind: str, comments: list[TopLevelComment]
     ) -> None:
         async with asyncio.timeout(self._settings.job_timeout_seconds):
-            if kind == SYNC:
+            if kind == UNREQUEST:
+                self._store.clear_requested(repo, number)
+                log.info("%s#%s: bot removed as reviewer", repo, number)
+            elif kind == SYNC:
                 await self.sync(repo, number)
             elif kind == REPLY:
                 await self.reply(repo, number, comments)
 
     # -- helpers ------------------------------------------------------------
+
+    def _opted_in(self, pr: PullRequest) -> bool:
+        """Whether the bot may work on this pull request under the configured trigger."""
+        if self._settings.review_trigger == "always":
+            return True
+        bot = self._bot.lower()
+        if any(login.lower() == bot for login in pr.requested_reviewers):
+            if not self._store.is_requested(pr.repo, pr.number):
+                log.info("%s#%s: bot requested as reviewer", pr.repo, pr.number)
+            self._store.set_requested(pr.repo, pr.number)
+            return True
+        return self._store.is_requested(pr.repo, pr.number)
 
     def _over_daily_cap(self, repo: str, number: int) -> bool:
         if self._store.jobs_last_day(repo, number) < self._settings.max_jobs_per_pr_per_day:
@@ -227,6 +242,10 @@ class Reviewer:
         """Review the pull request's head commit unless that has been done already."""
         pr = await self._forgejo.pull_request(repo, number)
         if pr.state != "open" or pr.merged:
+            return
+        # Before the draft check, so a request on a draft is remembered for when it is ready.
+        if not self._opted_in(pr):
+            log.info("%s#%s: bot not requested as reviewer, not reviewing", repo, number)
             return
         if pr.draft and not self._settings.review_drafts:
             log.info("%s#%s: draft, not reviewing", repo, number)
@@ -394,6 +413,9 @@ class Reviewer:
         """Answer inline threads and mentions that are waiting for the bot."""
         pr = await self._forgejo.pull_request(repo, number)
         if pr.state != "open" or pr.merged:
+            return
+        if not self._opted_in(pr):
+            log.info("%s#%s: bot not requested as reviewer, not answering", repo, number)
             return
         bot = self._bot.lower()
         review_comments = await self._forgejo.all_review_comments(repo, number)

@@ -15,7 +15,7 @@ from forgejo_reviewer.agent import (
     ReviewOutput,
     Verdict,
 )
-from forgejo_reviewer.events import TopLevelComment
+from forgejo_reviewer.events import SYNC, UNREQUEST, TopLevelComment
 from forgejo_reviewer.store import ADDRESSED, OBSOLETE, OPEN, RESOLVED
 from forgejo_reviewer.threads import NativeThreadActions
 
@@ -369,3 +369,80 @@ async def test_repeat_event_for_a_reviewed_head_says_so(harness: Harness, caplog
     with caplog.at_level("INFO"):
         await harness.reviewer.sync(REPO, 1)
     assert "already reviewed, nothing to do" in caplog.text
+
+
+# -- request-only mode ------------------------------------------------------
+
+
+def requested_harness(tmp_path) -> Harness:
+    return make_harness(tmp_path, review_trigger="requested")
+
+
+def request_bot(harness: Harness, requested: bool = True) -> None:
+    harness.forgejo.pr = replace(
+        harness.forgejo.pr, requested_reviewers=(BOT.upper(),) if requested else ()
+    )
+
+
+async def test_requested_mode_skips_pull_requests_the_bot_was_not_requested_on(tmp_path):
+    harness = requested_harness(tmp_path)
+    harness.forgejo.human_review("alice", f"@{BOT} what about this?", "app.py", 5)
+    mention = TopLevelComment(id=900, author="alice", body=f"@{BOT} hello")
+    await harness.reviewer.sync(REPO, 1)
+    await harness.reviewer.reply(REPO, 1, [mention])
+    assert harness.runner.calls == []
+    assert harness.forgejo.reviews == [] and harness.forgejo.issue_comments == []
+    assert not harness.store.is_requested(REPO, 1)
+
+
+async def test_requested_mode_keeps_following_up_after_forgejo_clears_the_request(tmp_path):
+    harness = requested_harness(tmp_path)
+    request_bot(harness)
+    harness.runner.queue(REVIEW)
+    await harness.reviewer.sync(REPO, 1)
+    assert len(harness.forgejo.reviews) == 1
+    assert harness.store.is_requested(REPO, 1)
+
+    # Forgejo removes the request once the bot has posted its review.
+    request_bot(harness, requested=False)
+    harness.push("b" * 40)
+    harness.runner.queue(verdicts(["still_open", "still_open"]))
+    await harness.reviewer.sync(REPO, 1)
+    assert [name for name, _ in harness.runner.calls] == ["ReviewOutput", "FollowupOutput"]
+    assert len(harness.forgejo.reviews) == 2
+
+
+async def test_requested_mode_stops_once_the_bot_is_removed_as_reviewer(tmp_path):
+    harness = requested_harness(tmp_path)
+    request_bot(harness)
+    harness.runner.queue(REVIEW)
+    await harness.reviewer.handle(REPO, 1, SYNC, [])
+
+    request_bot(harness, requested=False)
+    await harness.reviewer.handle(REPO, 1, UNREQUEST, [])
+    harness.push("b" * 40)
+    await harness.reviewer.handle(REPO, 1, SYNC, [])
+    assert len(harness.runner.calls) == 1
+    assert not harness.store.is_requested(REPO, 1)
+
+
+async def test_requested_mode_remembers_a_request_on_a_draft(tmp_path):
+    harness = requested_harness(tmp_path)
+    request_bot(harness)
+    harness.forgejo.pr = replace(harness.forgejo.pr, draft=True)
+    await harness.reviewer.sync(REPO, 1)
+    assert harness.runner.calls == []
+
+    harness.forgejo.pr = replace(harness.forgejo.pr, draft=False, requested_reviewers=())
+    harness.runner.queue(REVIEW)
+    await harness.reviewer.sync(REPO, 1)
+    assert len(harness.forgejo.reviews) == 1
+
+
+async def test_requested_mode_answers_mentions_on_requested_pull_requests(tmp_path):
+    harness = requested_harness(tmp_path)
+    harness.store.set_requested(REPO, 1)
+    harness.runner.queue(answer_all)
+    mention = TopLevelComment(id=900, author="alice", body=f"@{BOT} hello")
+    await harness.reviewer.reply(REPO, 1, [mention])
+    assert len(harness.forgejo.issue_comments) == 1

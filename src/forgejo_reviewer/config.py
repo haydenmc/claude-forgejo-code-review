@@ -5,7 +5,7 @@ from __future__ import annotations
 import fnmatch
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     """Repositories to review, as owner/name. Shell-style wildcards allowed (owner/*)."""
 
     # Review behaviour
+    review_trigger: Literal["always", "requested"] = "always"
+    """always: review every pull request. requested: only those the bot is requested on."""
     review_drafts: bool = False
     model: str = "claude-sonnet-5-5"
     max_turns: int = 40

@@ -73,11 +73,14 @@ async def build_service(settings: Settings, runner: AgentRunner | None = None) -
         max_concurrent=settings.max_concurrent_jobs,
     )
     log.info(
-        "connected to Forgejo %s at %s as %s; reviewing %s; conversations %s be resolved",
+        "connected to Forgejo %s at %s as %s; reviewing %s (%s); conversations %s be resolved",
         version,
         settings.forgejo_url,
         bot_username,
         ", ".join(settings.repos) or "no repositories (REVIEWER_REPOS is empty)",
+        "every pull request"
+        if settings.review_trigger == "always"
+        else "only pull requests the bot is requested on",
         "can" if major >= 18 else "cannot",
     )
     return Service(settings, store, forgejo, queue, bot_username, version)

@@ -3,7 +3,8 @@
 Event names are taken from the X-Forgejo-Event-Type header. A reply typed into an inline thread
 arrives as `pull_request_comment` carrying only a comment id, and a submitted review arrives as
 `pull_request_review_comment` carrying no ids at all, so both simply ask for the pull request's
-threads to be re-scanned.
+threads to be re-scanned. A review request for the bot arrives as
+`pull_request_review_request`; it asks for a review, and the job checks the request itself.
 """
 
 from __future__ import annotations
@@ -16,8 +17,10 @@ from typing import Any
 
 SYNC = "sync"  # review the pull request if its head has not been reviewed yet
 REPLY = "reply"  # answer conversations that are waiting for the bot
+UNREQUEST = "unrequest"  # the bot was removed as a reviewer
 
 _SYNC_ACTIONS = {"opened", "reopened", "edited", "synchronized"}
+_REQUEST_ACTIONS = {"review_requested", "review_request_removed"}
 _REVIEW_EVENTS = {
     "pull_request_review_comment",
     "pull_request_review_approved",
@@ -63,6 +66,19 @@ def parse_event(event_type: str, payload: dict[str, Any], bot_username: str) -> 
     if not repo or sender == bot_username.lower():
         return None
     action = payload.get("action")
+
+    if event_type == "pull_request_review_request" or (
+        event_type == "pull_request" and action in _REQUEST_ACTIONS
+    ):
+        number = payload.get("number") or (payload.get("pull_request") or {}).get("number")
+        reviewer = (payload.get("requested_reviewer") or {}).get("login") or ""
+        if not number or reviewer.lower() != bot_username.lower():
+            return None
+        if action == "review_requested":
+            return Event(SYNC, repo, int(number))
+        if action == "review_request_removed":
+            return Event(UNREQUEST, repo, int(number))
+        return None
 
     if event_type in ("pull_request", "pull_request_sync"):
         number = payload.get("number") or (payload.get("pull_request") or {}).get("number")

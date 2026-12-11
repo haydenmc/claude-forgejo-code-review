@@ -20,6 +20,12 @@ CREATE TABLE IF NOT EXISTS prs (
     updated_at REAL NOT NULL,
     PRIMARY KEY (repo, number)
 );
+CREATE TABLE IF NOT EXISTS review_requests (
+    repo TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    requested_at REAL NOT NULL,
+    PRIMARY KEY (repo, number)
+);
 CREATE TABLE IF NOT EXISTS comments (
     repo TEXT NOT NULL,
     number INTEGER NOT NULL,
@@ -120,6 +126,26 @@ class Store:
             "oversize = excluded.oversize, updated_at = excluded.updated_at",
             (repo, number, sha, int(oversize), time.time()),
         )
+
+    # -- review requests ----------------------------------------------------
+    # Forgejo drops the bot's review request once it posts a review, so whether a pull request
+    # opted in is remembered here.
+    def set_requested(self, repo: str, number: int) -> None:
+        self._db.execute(
+            "INSERT OR IGNORE INTO review_requests (repo, number, requested_at) VALUES (?, ?, ?)",
+            (repo, number, time.time()),
+        )
+
+    def clear_requested(self, repo: str, number: int) -> None:
+        self._db.execute(
+            "DELETE FROM review_requests WHERE repo = ? AND number = ?", (repo, number)
+        )
+
+    def is_requested(self, repo: str, number: int) -> bool:
+        row = self._db.execute(
+            "SELECT 1 FROM review_requests WHERE repo = ? AND number = ?", (repo, number)
+        ).fetchone()
+        return row is not None
 
     # -- the bot's own inline comments --------------------------------------
     def add_comment(self, repo: str, number: int, comment: BotComment) -> None:
